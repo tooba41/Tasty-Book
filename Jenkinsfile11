@@ -1,42 +1,51 @@
-
-
 pipeline {
-    agent {
-        docker {
-            image 'alpine:3.20'
-            args '-u root'
-        }
-    }
+    agent any
 
     stages {
         stage('Checkout') {
             steps {
-                echo 'Tasty-Book Docker Pipeline Started'
+                echo 'Tasty Book CI/CD Pipeline Started'
                 checkout scm
             }
         }
 
-        stage('Verify Docker Agent') {
+        stage('Verify Docker') {
             steps {
-                sh 'cat /etc/alpine-release'
-                sh 'echo "Docker build agent is working!"'
+                sh 'docker --version'
+                sh 'docker ps'
+                echo 'Docker verification completed!'
             }
         }
 
-        stage('Verify Project Files') {
+        stage('Verify Tasty Book Containers') {
             steps {
-                sh 'ls -la'
-                echo 'Tasty-Book files checked successfully.'
+                sh 'docker inspect -f "{{.State.Status}}" tastybook-web'
+                sh 'docker inspect -f "{{.State.Health.Status}}" tastybook-db'
+                sh 'curl -f http://localhost:8081 > /dev/null'
+                echo 'Tasty Book web and database are running!'
+            }
+        }
+
+        stage('Verify Selenium and Chrome') {
+            steps {
+                sh '/opt/selenium-venv/bin/python -c "import selenium; print(selenium.__version__)"'
+                sh 'google-chrome --version'
+            }
+        }
+
+        stage('Run Selenium Test') {
+            steps {
+                sh '/opt/selenium-venv/bin/python tests/jenkins_selenium_test.py'
             }
         }
     }
 
     post {
         success {
-            echo 'Pipeline1 completed successfully using Docker agent!'
+            echo 'SUCCESS: Docker, Tasty Book and Selenium tests passed!'
         }
         failure {
-            echo 'Pipeline1 failed. Check the Jenkins Console Output.'
+            echo 'FAILED: Check the Jenkins Console Output.'
         }
     }
 }
