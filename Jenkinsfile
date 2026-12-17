@@ -2,6 +2,10 @@
 pipeline {
     agent any
 
+    environment {
+        KUBECONFIG = '/var/lib/jenkins/.kube/config'
+    }
+
     stages {
         stage('Checkout Tasty-Book') {
             steps {
@@ -18,10 +22,7 @@ pipeline {
 
         stage('Load Image into Minikube') {
             steps {
-               sh 'sudo -n /usr/local/sbin/jenkins-minikube-load'
-                    sudo -n -u ec2-user -H \
-                      /usr/local/bin/minikube image load tastybook-web:latest
-                '''
+                sh 'sudo -n /usr/local/sbin/jenkins-minikube-load'
             }
         }
 
@@ -49,10 +50,8 @@ pipeline {
             steps {
                 sh '''
                     kubectl apply -f k8s/tastybook.yaml
-                    kubectl rollout status deployment/tastybook-db \
-                      --timeout=180s
-                    kubectl rollout status deployment/tastybook-web \
-                      --timeout=180s
+                    kubectl rollout status deployment/tastybook-db --timeout=180s
+                    kubectl rollout status deployment/tastybook-web --timeout=180s
                 '''
             }
         }
@@ -63,14 +62,12 @@ pipeline {
                     kubectl get pods
                     kubectl get services
 
-                    set +x
-                    kubectl port-forward service/tastybook-web \
-                      18080:80 >/tmp/tastybook-port-forward.log 2>&1 &
+                    kubectl port-forward service/tastybook-web 18080:80 >/tmp/tastybook-port-forward.log 2>&1 &
                     PF_PID=$!
                     trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
 
                     for i in $(seq 1 15); do
-                        if curl -fsS http://127.0.0.1:18080/; then
+                        if curl -fsS http://127.0.0.1:18080/ >/dev/null; then
                             echo "Application HTTP check passed."
                             exit 0
                         fi
