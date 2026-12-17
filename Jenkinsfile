@@ -18,7 +18,7 @@ pipeline {
 
         stage('Load Image into Minikube') {
             steps {
-                sh '''
+               sh 'sudo -n /usr/local/sbin/jenkins-minikube-load'
                     sudo -n -u ec2-user -H \
                       /usr/local/bin/minikube image load tastybook-web:latest
                 '''
