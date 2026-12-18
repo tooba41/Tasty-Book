@@ -14,6 +14,50 @@ pipeline {
             }
         }
 
+        stage('UI Tests') {
+            steps {
+                sh '''
+                    set -eu
+
+                    echo "Starting temporary port-forward..."
+
+                    kubectl port-forward service/tastybook-web 8081:80 \
+                      >/tmp/tastybook-test-port-forward.log 2>&1 &
+                    PF_PID=$!
+
+                    trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
+
+                    echo "Waiting for application..."
+
+                    READY=0
+                    for i in $(seq 1 30); do
+                        if curl -fsS http://127.0.0.1:8081/ >/dev/null; then
+                            READY=1
+                            break
+                        fi
+                        sleep 2
+                    done
+
+                    if [ "$READY" -ne 1 ]; then
+                        echo "Application did not become ready."
+                        cat /tmp/tastybook-test-port-forward.log
+                        exit 1
+                    fi
+
+                    echo "Running Selenium test..."
+                    /opt/tastybook-test-venv/bin/python tests/jenkins_selenium_test.py
+
+                    echo "Running Playwright test..."
+                    /opt/tastybook-test-venv/bin/python tests/jenkins_playwright_test.py
+
+                    echo "Running Pylenium test..."
+                    /opt/tastybook-test-venv/bin/python -m pytest -v tests/jenkins_pylenium_test.py
+
+                    echo "All UI tests passed."
+                '''
+            }
+        }
+
         stage('Build Application Image') {
             steps {
                 sh 'docker build -t tastybook-web:latest .'
@@ -87,7 +131,7 @@ pipeline {
             echo 'Tasty-Book Kubernetes deployment completed.'
         }
         failure {
-            echo 'Deployment failed. Check the Jenkins Console Output.'
+            echo 'Pipeline failed. Check the Jenkins Console Output.'
         }
     }
 }
