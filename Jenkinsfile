@@ -6,6 +6,14 @@ pipeline {
         KUBECONFIG = '/var/lib/jenkins/.kube/config'
     }
 
+    parameters {
+        booleanParam(
+            name: 'SIMULATE_TEST_FAILURE',
+            defaultValue: false,
+            description: 'Enable only to demonstrate that failed tests block deployment'
+        )
+    }
+
     stages {
         stage('Checkout Tasty-Book') {
             steps {
@@ -52,6 +60,9 @@ pipeline {
 
                     echo "Running Pylenium test..."
                     /opt/tastybook-test-venv/bin/python -m pytest -v tests/jenkins_pylenium_test.py
+
+                    echo "Running controlled pipeline failure test..."
+                    /opt/tastybook-test-venv/bin/python -m pytest -v tests/test_pipeline_gate.py
 
                     echo "All UI tests passed."
                 '''
